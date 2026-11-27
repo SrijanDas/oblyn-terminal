@@ -1,0 +1,12 @@
+[package]
+name = "oblyn-terminal"
+version = "0.1.0"
+edition = "2021"
+description = "Oblyn's terminal, shared by every app: a shell in a pty, its screen, and frames to draw it"
+publish = false
+
+[dependencies]
+oblyn-frame = { path = "../oblyn-frame" }
+alacritty_terminal = "0.26"
+polling = "3"
+regex = "1"

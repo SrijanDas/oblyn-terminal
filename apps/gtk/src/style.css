@@ -1,0 +1,60 @@
+/* Oblyn's look on GTK: the Solarized Osaka colours, drawn over plain GTK 4 widgets. Another theme redefines the
+   palette from its VS Code colours (themes::ui_css), in a provider above this one. */
+
+@define-color ground #00141a;
+@define-color surface #001a21;
+@define-color raised #002b36;
+@define-color raised_hover #073642;
+@define-color popup #002b36;
+@define-color line rgba(255, 255, 255, 0.07);
+@define-color text #93a1a1;
+@define-color text_strong #e6eeee;
+@define-color text_dim #839496;
+@define-color text_faint #586e75;
+@define-color accent #2aa198;
+@define-color border rgba(255, 255, 255, 0.075);
+@define-color on_accent #00141a;
+
+window { font-size: 13px; }
+window.oblyn { background: @ground; color: @text; }
+window.oblyn.csd { border-radius: 8px; }
+window.oblyn.csd.maximized, window.oblyn.csd.fullscreen { border-radius: 0; }
+
+/* Tabs: their row is the title bar. */
+notebook.tabs, notebook.tabs > stack { background: @ground; }
+notebook.tabs > header { background: @ground; border-bottom: 1px solid @line; box-shadow: none; padding: 0 6px; min-height: 38px; }
+notebook.tabs > header > tabs { margin: 0 6px; }
+.bar-button, .bar-button > button { background: none; border: none; box-shadow: none; color: @text_dim; min-width: 28px; min-height: 28px; padding: 0; border-radius: 6px; }
+.bar-button:hover, .bar-button > button:hover, .bar-button > button:checked { background: @raised_hover; color: @text_strong; }
+notebook.tabs > header tab { padding: 6px 10px; color: @text_dim; background: none; border-top: 2px solid transparent; min-height: 0; box-shadow: none; outline: none; border-radius: 0; }
+notebook.tabs > header tab:checked { background: @raised; color: @text_strong; border-top-color: @accent; }
+notebook.tabs > header tab:hover:not(:checked) { color: @text; }
+.tab-close { min-width: 18px; min-height: 18px; padding: 0; background: none; border: none; box-shadow: none; color: @text_dim; border-radius: 4px; -gtk-icon-size: 12px; }
+.tab-close:hover { background: @raised_hover; color: @text_strong; }
+
+paned.split > separator { background: @line; min-width: 1px; min-height: 1px; }
+scrolledwindow { background: @ground; }
+
+.flat-icon { background: none; color: @text_dim; min-width: 22px; min-height: 22px; padding: 0; border: none; box-shadow: none; }
+.flat-icon:hover { color: @text_strong; }
+
+.find-bar { background: @surface; border: 1px solid @border; border-radius: 10px; padding: 8px; margin-top: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+.find-bar entry { background: @raised; border: none; box-shadow: none; color: @text_strong; min-height: 28px; }
+.find-toggle { background: none; color: @text_dim; border: none; box-shadow: none; padding: 0 6px; font-weight: 600; }
+.find-toggle:checked { background: alpha(@accent, 0.25); color: @text_strong; }
+.find-count { color: @text_dim; font-size: 12px; min-width: 64px; }
+
+/* The completion menu under the word being typed. */
+popover.completions > contents { background: @surface; color: @text_strong; border: 1px solid @border; border-radius: 10px; padding: 4px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.completion-list { background: none; }
+.completion-list row { padding: 0 8px; border-radius: 6px; min-height: 28px; outline: none; }
+.completion-list row:selected, .completion-list row:hover { background: @raised; }
+.completion-row { min-height: 28px; }
+.completion-icon { color: @text_dim; }
+.completion-name { font-family: "JetBrains Mono", monospace; font-size: 13px; color: @text_strong; }
+.completion-detail { font-size: 12px; color: @text_faint; margin-left: 10px; }
+
+/* Menus: opaque, in the theme's colours. */
+popover.menu > contents { background: @popup; color: @text; border: 1px solid @border; border-radius: 8px; }
+popover.menu modelbutton:hover { background: @raised_hover; color: @text_strong; }
+popover.menu accelerator { color: @text_faint; }

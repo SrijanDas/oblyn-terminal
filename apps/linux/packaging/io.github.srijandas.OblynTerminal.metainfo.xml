@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.srijandas.OblynTerminal</id>
+  <name>Oblyn Terminal</name>
+  <summary>A fast terminal with completions, history suggestions and a prompt built in</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <description>
+    <p>Install it and the terminal works the same on every machine: a completion menu for commands, subcommands,
+    options, files and git branches, grey suggestions from your history, a prompt with the folder and git branch,
+    and a colour scheme, with nothing else to install or configure.</p>
+  </description>
+  <launchable type="desktop-id">io.github.srijandas.OblynTerminal.desktop</launchable>
+  <categories><category>TerminalEmulator</category></categories>
+  <releases><release version="0.1.0" date="2026-11-26"/></releases>
+</component>

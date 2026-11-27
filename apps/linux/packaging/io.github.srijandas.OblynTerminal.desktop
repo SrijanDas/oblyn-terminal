@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Oblyn Terminal
+GenericName=Terminal
+Comment=A fast terminal with completions, history suggestions and a prompt built in
+Exec=oblyn-terminal %F
+Icon=io.github.srijandas.OblynTerminal
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=shell;prompt;command;commandline;cmd;
+StartupNotify=true
+StartupWMClass=io.github.srijandas.OblynTerminal
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=oblyn-terminal

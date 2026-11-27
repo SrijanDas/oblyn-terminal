@@ -1,0 +1,17 @@
+[package]
+name = "oblyn-terminal-windows"
+version = "0.1.0"
+edition = "2021"
+description = "Oblyn Terminal for Windows"
+publish = false
+
+[[bin]]
+name = "oblyn-terminal"
+path = "src/main.rs"
+
+[dependencies]
+oblyn-terminal-gtk = { path = "../gtk" }
+
+# The icon and version information Explorer shows for oblyn-terminal.exe.
+[build-dependencies]
+winresource = "0.1"

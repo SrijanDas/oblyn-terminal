@@ -1,0 +1,23 @@
+[package]
+name = "oblyn-terminal-gtk"
+version = "0.1.0"
+edition = "2021"
+description = "Oblyn Terminal's GTK 4 shell, shared by the Linux and Windows apps"
+publish = false
+
+[lib]
+name = "oblyn_terminal_gtk"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
+wgpu = "30"
+async-channel = "2.5.0"
+serde_json = "1"
+oblyn-frame = { path = "../../crates/oblyn-frame" }
+oblyn-render = { path = "../../crates/oblyn-render" }
+oblyn-terminal = { path = "../../crates/oblyn-terminal" }
+oblyn-complete = { path = "../../crates/oblyn-complete" }
+
+[target.'cfg(windows)'.dependencies]
+# The display scale Windows is set to, which GTK only follows in whole steps (see zoom.rs).
+windows-sys = { version = "0.61", features = ["Win32_UI_HiDpi"] }

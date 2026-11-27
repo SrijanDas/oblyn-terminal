@@ -1,0 +1,10 @@
+[package]
+name = "oblyn-frame"
+version = "0.1.0"
+edition = "2021"
+description = "Colours, the theme, and the rects and text of one frame: what oblyn-terminal lays out and oblyn-render draws"
+publish = false
+
+[dependencies]
+cosmic-text = "0.19"
+serde_json = "1"

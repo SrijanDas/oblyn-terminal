@@ -1,0 +1,45 @@
+[package]
+name = "oblyn-terminal-linux"
+version = "0.1.0"
+edition = "2021"
+description = "Oblyn Terminal for Linux"
+publish = false
+
+[[bin]]
+name = "oblyn-terminal"
+path = "src/main.rs"
+
+[dependencies]
+oblyn-terminal-gtk = { path = "../gtk" }
+
+# `cargo deb -p oblyn-terminal-linux` and `cargo generate-rpm -p apps/linux` (see scripts/package.sh).
+[package.metadata.deb]
+name = "oblyn-terminal"
+maintainer = "Srijan Das"
+copyright = "See LICENSE"
+extended-description = "A fast terminal with completions, history suggestions and a prompt built in."
+section = "x11"
+depends = "libgtk-4-1 (>= 4.14), libvulkan1"
+assets = [
+    ["target/release/oblyn-terminal", "usr/bin/", "755"],
+    ["packaging/io.github.srijandas.OblynTerminal.desktop", "usr/share/applications/", "644"],
+    ["packaging/io.github.srijandas.OblynTerminal.metainfo.xml", "usr/share/metainfo/", "644"],
+    ["packaging/io.github.srijandas.OblynTerminal.png", "usr/share/icons/hicolor/512x512/apps/", "644"],
+    ["../../fonts/OFL.txt", "usr/share/doc/oblyn-terminal/OFL-JetBrainsMono.txt", "644"],
+]
+
+[package.metadata.generate-rpm]
+name = "oblyn-terminal"
+license = "Proprietary"
+summary = "A fast terminal with completions, history suggestions and a prompt built in"
+assets = [
+    { source = "target/release/oblyn-terminal", dest = "/usr/bin/oblyn-terminal", mode = "755" },
+    { source = "packaging/io.github.srijandas.OblynTerminal.desktop", dest = "/usr/share/applications/io.github.srijandas.OblynTerminal.desktop", mode = "644" },
+    { source = "packaging/io.github.srijandas.OblynTerminal.metainfo.xml", dest = "/usr/share/metainfo/io.github.srijandas.OblynTerminal.metainfo.xml", mode = "644" },
+    { source = "packaging/io.github.srijandas.OblynTerminal.png", dest = "/usr/share/icons/hicolor/512x512/apps/io.github.srijandas.OblynTerminal.png", mode = "644" },
+    { source = "../../fonts/OFL.txt", dest = "/usr/share/doc/oblyn-terminal/OFL-JetBrainsMono.txt", mode = "644" },
+]
+
+[package.metadata.generate-rpm.requires]
+gtk4 = ">= 4.14"
+vulkan-loader = "*"

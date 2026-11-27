@@ -1,0 +1,18 @@
+# The shared crates and the GTK app. Plain `cargo build`/`test` covers the crates; the app is built by name
+# (`cargo run -p oblyn-terminal-linux`, `cargo run -p oblyn-terminal-windows`) on its own platform.
+[workspace]
+resolver = "2"
+members = ["crates/*", "apps/gtk", "apps/linux", "apps/windows"]
+default-members = ["crates/*", "apps/gtk", "apps/linux", "apps/windows"]
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+strip = true
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

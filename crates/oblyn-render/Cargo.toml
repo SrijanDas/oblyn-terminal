@@ -1,0 +1,16 @@
+[package]
+name = "oblyn-render"
+version = "0.1.0"
+edition = "2021"
+description = "Draws Oblyn's editor and terminal frames with wgpu, for any app that can show a GPU texture"
+publish = false
+
+[dependencies]
+oblyn-frame = { path = "../oblyn-frame" }
+wgpu = "30"
+glyphon = "0.12"
+pollster = "0.4"
+
+# Linux hands frames to GTK as dma-bufs, which needs Vulkan calls wgpu doesn't make itself.
+[target.'cfg(target_os = "linux")'.dependencies]
+ash = "0.38"

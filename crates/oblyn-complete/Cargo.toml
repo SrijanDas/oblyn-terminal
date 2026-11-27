@@ -1,0 +1,11 @@
+[package]
+name = "oblyn-complete"
+version = "0.1.0"
+edition = "2021"
+description = "Completions for a shell command line, shared by every app: commands, files, Fig's specs, and history"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+flate2 = "1"
