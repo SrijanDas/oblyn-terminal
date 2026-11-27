@@ -13,6 +13,11 @@ const BUNDLED: &[(&str, bool, &str)] = &[
     ("Oblyn", true, include_str!("../../../themes/oblyn.json")),
 ];
 
+/// The bundled themes' names, for the settings window.
+pub fn names() -> impl Iterator<Item = &'static str> {
+    BUNDLED.iter().map(|t| t.0)
+}
+
 /// A theme ready to use: the terminal's colours, and CSS for the rest of the window.
 pub struct Loaded {
     pub theme: Theme,

@@ -32,6 +32,15 @@ notebook.tabs > header tab:hover:not(:checked) { color: @text; }
 .tab-close { min-width: 18px; min-height: 18px; padding: 0; background: none; border: none; box-shadow: none; color: @text_dim; border-radius: 4px; -gtk-icon-size: 12px; }
 .tab-close:hover { background: @raised_hover; color: @text_strong; }
 
+/* The Settings window. */
+window.settings headerbar { background: @ground; box-shadow: none; border-bottom: 1px solid @line; }
+window.settings headerbar .title { color: @text; font-weight: 500; }
+.settings-list { padding: 8px 20px 20px; }
+.settings-section { color: @accent; font-weight: 600; margin: 18px 0 6px; }
+.settings-row { padding: 10px 0; border-bottom: 1px solid @line; color: @text_strong; }
+.settings-hint { color: @text_faint; font-size: 12px; }
+.settings-error { color: #dc322f; margin-top: 10px; }
+
 paned.split > separator { background: @line; min-width: 1px; min-height: 1px; }
 scrolledwindow { background: @ground; }
 

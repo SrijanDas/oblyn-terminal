@@ -105,6 +105,37 @@ pub fn ensure_file() -> PathBuf {
     file
 }
 
+/// Saves `key` as `value` in settings.json (dropping it when it's the default) and applies it at once. A file
+/// that doesn't parse is left alone rather than overwritten.
+// shortcut: comments inside the braces are lost on save (those before them stay); fine while the settings window
+// is how most people change settings.
+pub fn set(key: &str, value: Value) -> Result<(), String> {
+    let file = ensure_file();
+    let text = with_value(&std::fs::read_to_string(&file).unwrap_or_default(), key, value)?;
+    // Written beside the file and moved over it, so a crash mid-write can't leave half a file.
+    let tmp = file.with_extension("json.tmp");
+    std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &file)).map_err(|e| e.to_string())?;
+    reload();
+    Ok(())
+}
+
+/// settings.json's `text` with `key` set to `value`: the comments before the braces kept, a default dropped.
+fn with_value(text: &str, key: &str, value: Value) -> Result<String, String> {
+    let mut map = match serde_json::from_str::<Value>(&strip_jsonc(text)) {
+        Ok(Value::Object(map)) => map,
+        _ if text.trim().is_empty() => Map::new(),
+        _ => return Err("settings.json has a syntax error; fix it before changing settings here.".into()),
+    };
+    if defaults().get(key) == Some(&value) {
+        map.remove(key);
+    } else {
+        map.insert(key.into(), value);
+    }
+    let header = text.find('{').map_or("", |i| &text[..i]);
+    let body = serde_json::to_string_pretty(&Value::Object(map)).map_err(|e| e.to_string())?;
+    Ok(format!("{header}{body}\n"))
+}
+
 /// Starts watching settings.json.
 pub fn watch() {
     let file = ensure_file();
@@ -240,6 +271,18 @@ mod tests {
         let bad = read_text("{\"terminal.fontSize\": ", Some(&good));
         assert_eq!(bad.number(TERMINAL_FONT_SIZE), 20.0);
         assert!(bad.problem.is_some());
+    }
+
+    #[test]
+    fn setting_a_value_keeps_the_header_drops_defaults_and_refuses_a_broken_file() {
+        let text = with_value("// mine\n{\"terminal.fontSize\": 16}\n", TERMINAL_PROMPT, "shell".into()).unwrap();
+        assert!(text.starts_with("// mine\n{"));
+        let s = read_text(&text, None);
+        assert_eq!((s.number(TERMINAL_FONT_SIZE), s.string(TERMINAL_PROMPT).as_str()), (16.0, "shell"));
+        let text = with_value(&text, TERMINAL_FONT_SIZE, 13.5.into()).unwrap();
+        assert!(!text.contains("fontSize"));
+        assert!(with_value("{\"terminal.fontSize\": ", TERMINAL_FONT_SIZE, 12.into()).is_err());
+        assert!(read_text(&with_value("", TERMINAL_FONT_SIZE, 12.into()).unwrap(), None).number(TERMINAL_FONT_SIZE) == 12.0);
     }
 
     #[test]

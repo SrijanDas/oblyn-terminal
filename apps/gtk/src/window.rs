@@ -62,7 +62,7 @@ pub fn open(app: &gtk::Application, cwd: &Path) {
     menu.append_item(&item("Split Right", "win.split-right"));
     menu.append_item(&item("Split Down", "win.split-down"));
     menu.append_item(&item("Find", "win.find"));
-    menu.append_item(&item("Settings File", "win.settings"));
+    menu.append_item(&item("Settings", "win.settings"));
     let end = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     let menu_button = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).tooltip_text("Menu").build();
     menu_button.add_css_class("bar-button");
@@ -411,7 +411,8 @@ fn add_actions(win: &Rc<Win>) {
             area.paste();
         }
     });
-    action("settings", |w| open_file(Some(&w.window), &crate::settings::ensure_file()));
+    action("settings", |w| crate::settings_window::present(&w.window));
+    action("settings-file", |w| open_file(Some(&w.window), &crate::settings::ensure_file()));
     action("zoom-in", |_| crate::zoom::step(1));
     action("zoom-out", |_| crate::zoom::step(-1));
     action("zoom-reset", |_| crate::zoom::step(0));

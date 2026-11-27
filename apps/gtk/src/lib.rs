@@ -6,6 +6,7 @@ mod gpu_frame;
 pub mod paths;
 mod scrollable;
 mod settings;
+mod settings_window;
 mod terminal_area;
 mod terminal_find;
 mod themes;
@@ -116,7 +117,7 @@ fn apply_settings(settings: &settings::Settings) {
 
 /// For checking the app without a person at it: with `OBLYN_TERMINAL_SCREENSHOT=out.png`, types
 /// `OBLYN_TERMINAL_TYPE` into the terminal after 2 s (a trailing `\t` presses Tab once the shell has echoed it),
-/// saves the window as a PNG 2 s later, and quits. `OBLYN_TERMINAL_ACTIONS` runs window actions before typing.
+/// saves the front window as a PNG 2 s later, and quits. `OBLYN_TERMINAL_ACTIONS` runs window actions before typing.
 fn screenshot(win: &gtk::Window) {
     let Some(out) = std::env::var_os("OBLYN_TERMINAL_SCREENSHOT") else { return };
     let weak = win.downgrade();
@@ -143,6 +144,9 @@ fn screenshot(win: &gtk::Window) {
             });
         }
         glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || {
+            // The window in front: one an action opened (Settings), else the terminal's.
+            let app = win.application();
+            let win = gtk::Window::list_toplevels().into_iter().filter_map(|w| w.downcast::<gtk::Window>().ok()).find(|w| *w != win && w.is_visible()).unwrap_or(win);
             let paintable = gtk::WidgetPaintable::new(Some(&win));
             let (w, h) = (win.width(), win.height());
             let snapshot = gtk::Snapshot::new();
@@ -153,7 +157,7 @@ fn screenshot(win: &gtk::Window) {
                     eprintln!("oblyn-terminal: couldn't save the screenshot: {e}");
                 }
             }
-            win.application().inspect(|a| a.quit());
+            app.inspect(|a| a.quit());
         });
     });
 }
