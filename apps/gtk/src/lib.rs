@@ -57,8 +57,12 @@ pub fn run() -> glib::ExitCode {
         trace::mark("settings applied");
     });
     app.connect_activate(|app| {
-        let cwd = std::env::current_dir().ok().filter(|d| d.is_dir()).unwrap_or_else(paths::home_dir);
-        window::open(app, &cwd);
+        // The first window of a launch brings back the last session's tabs; a screenshot run starts clean.
+        let restored = app.windows().is_empty() && std::env::var_os("OBLYN_TERMINAL_SCREENSHOT").is_none() && window::restore(app);
+        if !restored {
+            let cwd = std::env::current_dir().ok().filter(|d| d.is_dir()).unwrap_or_else(paths::home_dir);
+            window::open(app, &cwd);
+        }
         trace::mark("window presented");
         if let Some(win) = app.active_window() {
             win.add_tick_callback(|_, _| {
@@ -95,7 +99,7 @@ thread_local! {
 
 /// Applies `settings`: the zoom, the colour theme (to the window and the terminals) and the terminal font.
 fn apply_settings(settings: &settings::Settings) {
-    zoom::set_default(settings.zoom());
+    zoom::set_from_settings(settings.zoom());
     let name = settings.string(settings::COLOR_THEME);
     let changed = THEME_CSS.with(|(_, applied)| applied.borrow().as_deref() != Some(name.as_str()));
     if changed {

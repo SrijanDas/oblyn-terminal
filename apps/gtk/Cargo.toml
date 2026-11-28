@@ -1,6 +1,6 @@
 [package]
 name = "oblyn-terminal-gtk"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Oblyn Terminal's GTK 4 shell, shared by the Linux and Windows apps"
 publish = false

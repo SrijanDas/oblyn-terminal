@@ -1,4 +1,4 @@
-//! Zoom (Ctrl+= / Ctrl+- / Ctrl+0, starting from `window.zoom` in settings.json) for the whole window, the way a browser zooms a page: `ZoomBin` lays its child
+//! Zoom (Ctrl+= / Ctrl+- / Ctrl+0, kept as `window.zoom` in settings.json) for the whole window, the way a browser zooms a page: `ZoomBin` lays its child
 //! out smaller by the zoom level and draws it scaled back up, so text, icons, padding and the GPU-drawn editor and
 //! terminal all grow together, and clicks land where they should.
 
@@ -12,8 +12,6 @@ const STEP: f64 = 10.0;
 thread_local! {
     /// The zoom in percent, as shown in the header.
     static PERCENT: Cell<f64> = const { Cell::new(100.0) };
-    /// `window.zoom` from settings.json: where the window starts and what Ctrl+0 returns to.
-    static DEFAULT: Cell<Option<f64>> = const { Cell::new(None) };
     /// Every ZoomBin, to lay out again when the level changes.
     static BINS: RefCell<Vec<glib::WeakRef<ZoomBin>>> = const { RefCell::new(Vec::new()) };
     /// `base()`, once the display it's read from is open.
@@ -54,23 +52,24 @@ pub fn percent() -> f64 {
     PERCENT.with(Cell::get)
 }
 
-/// Zooms in (> 0), out (< 0) or back to the default from settings.json (0). A zoom from the keyboard isn't written
-/// to settings.json.
+/// Zooms in (> 0), out (< 0) or back to 100% (0), saved as `window.zoom` in settings.json so it lasts.
 pub fn step(direction: i32) {
     let (min, max) = crate::settings::ZOOM_RANGE;
     let next = match direction.signum() {
-        0 => DEFAULT.with(Cell::get).unwrap_or(100.0),
+        0 => 100.0,
         d => ((percent() + d as f64 * STEP) / STEP).round() * STEP,
     };
-    set(next.clamp(min, max));
+    let next = next.clamp(min, max);
+    // Saving applies it through `set_from_settings`; a broken settings.json still zooms, just not for good.
+    if let Err(e) = crate::settings::set(crate::settings::WINDOW_ZOOM, (next as i64).into()) {
+        eprintln!("oblyn-terminal: {e}");
+        set(next);
+    }
 }
 
-/// Takes `window.zoom` from the settings. The window follows it when it changes, and not when some other setting
-/// does, so a zoom from the keyboard survives changing the theme.
-pub fn set_default(percent: f64) {
-    if DEFAULT.with(|d| d.replace(Some(percent))) != Some(percent) {
-        set(percent);
-    }
+/// Takes `window.zoom` from the settings.
+pub fn set_from_settings(percent: f64) {
+    set(percent);
 }
 
 fn set(percent: f64) {
@@ -88,46 +87,28 @@ fn set(percent: f64) {
     });
 }
 
-/// Ctrl+scroll over the editor or the terminal: grows or shrinks that font, not the window, in whole points. Like the
-/// window zoom from the keyboard it lasts until Oblyn quits; the size in settings.json stays where it is.
+/// Ctrl+scroll over the terminal: grows or shrinks the font in whole points, saved as `terminal.fontSize`.
 pub struct FontZoom {
-    /// Points added to the font size from settings.json.
-    delta: Cell<f32>,
     /// Scrolling not yet worth a whole point.
     carry: Cell<f64>,
 }
 
 impl FontZoom {
     pub const fn new() -> Self {
-        FontZoom { delta: Cell::new(0.0), carry: Cell::new(0.0) }
+        FontZoom { carry: Cell::new(0.0) }
     }
 
-    /// `font` from the settings, with the zoom applied; the line height grows with it.
-    pub fn apply(&self, font: oblyn_frame::Font) -> oblyn_frame::Font {
-        let delta = self.delta.get();
-        if delta == 0.0 {
-            return font;
-        }
-        let (min, max) = crate::settings::FONT_SIZE_RANGE;
-        let size = (font.size + delta).clamp(min as f32, max as f32);
-        let line_height = (font.line_height * size / font.size).round().max(size);
-        oblyn_frame::Font { size, line_height, ..font }
-    }
-
-    /// Takes a Ctrl+scroll of `dy` (up is negative, so it zooms in) over a font that is `base` points in settings.json.
-    /// Returns whether the size changed.
-    pub fn scroll(&self, base: f32, unit: gdk::ScrollUnit, dy: f64) -> bool {
+    /// Takes a Ctrl+scroll of `dy` (up is negative, so it zooms in) over a font of `size` points. Returns the new
+    /// size when it changed.
+    pub fn scroll(&self, size: f32, unit: gdk::ScrollUnit, dy: f64) -> Option<f32> {
         // A wheel notch is a point; a touchpad moves a point every 20 pixels.
         let points = if unit == gdk::ScrollUnit::Wheel { -dy } else { -dy / 20.0 };
         self.carry.set(self.carry.get() + points);
         let whole = self.carry.get().trunc();
         self.carry.set(self.carry.get() - whole);
-        if whole == 0.0 {
-            return false;
-        }
         let (min, max) = crate::settings::FONT_SIZE_RANGE;
-        let next = (self.delta.get() + whole as f32).clamp(min as f32 - base, max as f32 - base);
-        self.delta.replace(next) != next
+        let next = (size + whole as f32).clamp(min as f32, max as f32);
+        (next != size).then_some(next)
     }
 }
 

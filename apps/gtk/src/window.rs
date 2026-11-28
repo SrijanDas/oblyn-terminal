@@ -45,10 +45,53 @@ struct Win {
 
 /// Opens a window with one terminal in `cwd`.
 pub fn open(app: &gtk::Application, cwd: &Path) {
+    build(app, cwd);
+}
+
+fn session_file() -> PathBuf {
+    crate::paths::data_dir().join("session.json")
+}
+
+/// Reopens the windows and tabs open when Oblyn last closed; false when there were none.
+// shortcut: a tab comes back as one terminal in its first pane's folder, without its splits; save the pane tree when
+// people ask for splits back.
+pub fn restore(app: &gtk::Application) -> bool {
+    let saved: Vec<Vec<String>> = std::fs::read_to_string(session_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let mut opened = false;
+    for tabs in saved {
+        let mut folders = tabs.into_iter().map(PathBuf::from).filter(|p| p.is_dir());
+        let Some(first) = folders.next() else { continue };
+        let win = build(app, &first);
+        for folder in folders {
+            win.new_tab(&folder);
+        }
+        opened = true;
+    }
+    opened
+}
+
+/// Saves every open window's tab folders for `restore`.
+// shortcut: saved when a window closes, so a crash or logout keeps the last save; also save on a timer if that bites.
+fn save_session() {
+    let windows: Vec<Vec<String>> = OPEN.with(|open| {
+        open.borrow()
+            .iter()
+            .map(|w| (0..w.notebook.n_pages()).filter_map(|n| w.notebook.nth_page(Some(n))).filter_map(|p| first_terminal(&p)).map(|a| a.folder().to_string_lossy().into_owned()).collect())
+            .filter(|tabs: &Vec<String>| !tabs.is_empty())
+            .collect()
+    });
+    let file = session_file();
+    let written = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| std::fs::write(&file, serde_json::to_string(&windows).unwrap_or_default()));
+    if let Err(e) = written {
+        eprintln!("oblyn-terminal: couldn't save the open tabs: {e}");
+    }
+}
+
+fn build(app: &gtk::Application, cwd: &Path) -> Rc<Win> {
     let window = gtk::ApplicationWindow::builder().application(app).title("Oblyn Terminal").default_width(960).default_height(600).build();
     window.add_css_class("oblyn");
 
-    // The tab row is the title bar: + at its start, the menu and window buttons at its end.
+    // The tab row is the title bar: +, the menu and the window buttons at its end.
     window.set_titlebar(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
     let notebook = gtk::Notebook::builder().scrollable(true).show_border(false).build();
     notebook.add_css_class("tabs");
@@ -56,7 +99,6 @@ pub fn open(app: &gtk::Application, cwd: &Path) {
     new_tab.add_css_class("bar-button");
     new_tab.set_tooltip_text(Some("New Tab (Ctrl+Shift+T)"));
     new_tab.set_action_name(Some("win.new-tab"));
-    notebook.set_action_widget(&new_tab, gtk::PackType::Start);
     let menu = gio::Menu::new();
     menu.append_item(&item("New Window", "win.new-window"));
     menu.append_item(&item("Split Right", "win.split-right"));
@@ -64,6 +106,7 @@ pub fn open(app: &gtk::Application, cwd: &Path) {
     menu.append_item(&item("Find", "win.find"));
     menu.append_item(&item("Settings", "win.settings"));
     let end = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    end.append(&new_tab);
     let menu_button = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).tooltip_text("Menu").build();
     menu_button.add_css_class("bar-button");
     end.append(&menu_button);
@@ -79,6 +122,10 @@ pub fn open(app: &gtk::Application, cwd: &Path) {
     let win = Rc::new(Win { window: window.clone(), notebook: notebook.clone(), find, current: RefCell::default() });
     OPEN.with(|open| open.borrow_mut().push(win.clone()));
     window.connect_destroy(|window| OPEN.with(|open| open.borrow_mut().retain(|w| &w.window != window)));
+    window.connect_close_request(|_| {
+        save_session();
+        glib::Propagation::Proceed
+    });
     add_actions(&win);
     add_keys(&win);
     // Switching tabs gives the keyboard to the tab's terminal and the window its title.
@@ -96,6 +143,7 @@ pub fn open(app: &gtk::Application, cwd: &Path) {
     });
     win.new_tab(cwd);
     window.present();
+    win
 }
 
 impl Win {

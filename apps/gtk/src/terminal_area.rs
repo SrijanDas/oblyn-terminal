@@ -20,7 +20,7 @@ thread_local! {
 
 /// Applies the terminal font from `settings` to every open terminal and redraws them (for a new theme too).
 pub fn apply_settings(settings: &crate::settings::Settings) {
-    let font = FONT_ZOOM.with(|z| z.apply(settings.terminal_font()));
+    let font = settings.terminal_font();
     ALL.with(|all| {
         all.borrow_mut().retain(|weak| {
             let Some(area) = weak.upgrade() else { return false };
@@ -153,7 +153,7 @@ impl TerminalArea {
         let mut term = Terminal::spawn_opts(cwd, settings.terminal_shell(), options, move |event| {
             let _ = tx.send_blocking(event);
         })?;
-        term.set_font(FONT_ZOOM.with(|z| z.apply(settings.terminal_font())));
+        term.set_font(settings.terminal_font());
         let area: TerminalArea = glib::Object::builder().build();
         ALL.with(|all| all.borrow_mut().push(area.downgrade()));
         area.set_focusable(true);
@@ -528,9 +528,12 @@ impl TerminalArea {
         scroll.connect_scroll(move |controller, _, dy| {
             let Some(area) = area.upgrade() else { return glib::Propagation::Proceed };
             if controller.current_event_state().contains(gdk::ModifierType::CONTROL_MASK) {
-                let settings = crate::settings::current();
-                if FONT_ZOOM.with(|z| z.scroll(settings.terminal_font().size, controller.unit(), dy)) {
-                    apply_settings(&settings);
+                let size = crate::settings::current().terminal_font().size;
+                if let Some(size) = FONT_ZOOM.with(|z| z.scroll(size, controller.unit(), dy)) {
+                    // Saving applies it to every terminal.
+                    if let Err(e) = crate::settings::set(crate::settings::TERMINAL_FONT_SIZE, (size as f64).into()) {
+                        eprintln!("oblyn-terminal: {e}");
+                    }
                 }
                 return glib::Propagation::Stop;
             }
