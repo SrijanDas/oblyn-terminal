@@ -64,25 +64,6 @@ Filename: "{app}\bin\oblyn-terminal.exe"; Description: "Open Oblyn Terminal"; Fl
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"
 
-[Code]).
-Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}\bin"; Tasks: addtopath; Check: NotOnPath(ExpandConstant('{app}\bin'))
-; A folder's right-click menu, and the menu of the empty space inside one.
-Root: HKCU; Subkey: "Software\Classes\Directory\shell\Oblyn"; ValueType: string; ValueName: ""; ValueData: "Open with Oblyn"; Tasks: foldermenu; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\Directory\shell\Oblyn"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\bin\oblyn.exe"; Tasks: foldermenu
-Root: HKCU; Subkey: "Software\Classes\Directory\shell\Oblyn\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bin\oblyn.exe"" ""%1"""; Tasks: foldermenu
-Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\Oblyn"; ValueType: string; ValueName: ""; ValueData: "Open with Oblyn"; Tasks: foldermenu; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\Oblyn"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\bin\oblyn.exe"; Tasks: foldermenu
-Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\Oblyn\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bin\oblyn.exe"" ""%V"""; Tasks: foldermenu
-Root: HKCU; Subkey: "Software\Classes\*\shell\Oblyn"; ValueType: string; ValueName: ""; ValueData: "Open with Oblyn"; Tasks: filemenu; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\*\shell\Oblyn"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\bin\oblyn.exe"; Tasks: filemenu
-Root: HKCU; Subkey: "Software\Classes\*\shell\Oblyn\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bin\oblyn.exe"" ""%1"""; Tasks: filemenu
-
-[Run]
-Filename: "{app}\bin\oblyn.exe"; Description: "Open Oblyn"; Flags: nowait postinstall skipifsilent
-
-[UninstallDelete]
-Type: filesandordirs; Name: "{app}"
-
 [Code]
 function NotOnPath(Dir: string): Boolean;
 var
