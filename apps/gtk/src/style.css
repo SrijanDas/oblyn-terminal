@@ -20,7 +20,9 @@ window.oblyn { background: @ground; color: @text; }
 window.oblyn.csd { border-radius: 8px; }
 window.oblyn.csd.maximized, window.oblyn.csd.fullscreen { border-radius: 0; }
 
-/* Tabs: their row is the title bar. */
+/* Tabs: their row is the title bar. The real title bar is an empty box, which GTK's theme would otherwise give a
+   headerbar's height (an empty strip above the tabs on Windows). */
+window.oblyn > .titlebar { min-height: 0; padding: 0; margin: 0; border: none; box-shadow: none; background: none; }
 notebook.tabs, notebook.tabs > stack { background: @ground; }
 notebook.tabs > header { background: @ground; border-bottom: 1px solid @line; box-shadow: none; padding: 0 6px; min-height: 38px; }
 notebook.tabs > header > tabs { margin: 0 6px; }
