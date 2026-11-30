@@ -45,23 +45,27 @@ struct Win {
 
 /// Opens a window with one terminal in `cwd`.
 pub fn open(app: &gtk::Application, cwd: &Path) {
-    build(app, cwd);
+    build(app, cwd, (960, 600, false));
 }
 
 fn session_file() -> PathBuf {
     crate::paths::data_dir().join("session.json")
 }
 
-/// Reopens the windows and tabs open when Oblyn last closed; false when there were none.
+/// Reopens the windows, with their size, maximized state and tabs, open when Oblyn last closed; false when there were none.
 // shortcut: a tab comes back as one terminal in its first pane's folder, without its splits; save the pane tree when
 // people ask for splits back.
 pub fn restore(app: &gtk::Application) -> bool {
-    let saved: Vec<Vec<String>> = std::fs::read_to_string(session_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let saved: Vec<serde_json::Value> = std::fs::read_to_string(session_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let mut opened = false;
-    for tabs in saved {
-        let mut folders = tabs.into_iter().map(PathBuf::from).filter(|p| p.is_dir());
+    for w in saved {
+        // Older saves are a bare list of tab folders per window.
+        let tabs = w.get("tabs").unwrap_or(&w).as_array().cloned().unwrap_or_default();
+        let int = |key: &str, default: i32| w.get(key).and_then(|v| v.as_i64()).and_then(|v| i32::try_from(v).ok()).filter(|v| *v > 0).unwrap_or(default);
+        let size = (int("width", 960), int("height", 600), w.get("maximized").and_then(|v| v.as_bool()).unwrap_or(false));
+        let mut folders = tabs.iter().filter_map(|t| t.as_str()).map(PathBuf::from).filter(|p| p.is_dir());
         let Some(first) = folders.next() else { continue };
-        let win = build(app, &first);
+        let win = build(app, &first, size);
         for folder in folders {
             win.new_tab(&folder);
         }
@@ -70,14 +74,18 @@ pub fn restore(app: &gtk::Application) -> bool {
     opened
 }
 
-/// Saves every open window's tab folders for `restore`.
+/// Saves every open window's size, maximized state and tab folders for `restore`.
 // shortcut: saved when a window closes, so a crash or logout keeps the last save; also save on a timer if that bites.
 fn save_session() {
-    let windows: Vec<Vec<String>> = OPEN.with(|open| {
+    let windows: Vec<serde_json::Value> = OPEN.with(|open| {
         open.borrow()
             .iter()
-            .map(|w| (0..w.notebook.n_pages()).filter_map(|n| w.notebook.nth_page(Some(n))).filter_map(|p| first_terminal(&p)).map(|a| a.folder().to_string_lossy().into_owned()).collect())
-            .filter(|tabs: &Vec<String>| !tabs.is_empty())
+            .filter_map(|w| {
+                let tabs: Vec<String> = (0..w.notebook.n_pages()).filter_map(|n| w.notebook.nth_page(Some(n))).filter_map(|p| first_terminal(&p)).map(|a| a.folder().to_string_lossy().into_owned()).collect();
+                // The default size follows the window's size while it isn't maximized, so it is the size to unmaximize to.
+                let (width, height) = w.window.default_size();
+                (!tabs.is_empty()).then(|| serde_json::json!({ "tabs": tabs, "width": width, "height": height, "maximized": w.window.is_maximized() }))
+            })
             .collect()
     });
     let file = session_file();
@@ -87,8 +95,9 @@ fn save_session() {
     }
 }
 
-fn build(app: &gtk::Application, cwd: &Path) -> Rc<Win> {
-    let window = gtk::ApplicationWindow::builder().application(app).title("Oblyn Terminal").default_width(960).default_height(600).build();
+/// `size` is the window's width, height and whether it opens maximized.
+fn build(app: &gtk::Application, cwd: &Path, (width, height, maximized): (i32, i32, bool)) -> Rc<Win> {
+    let window = gtk::ApplicationWindow::builder().application(app).title("Oblyn Terminal").default_width(width).default_height(height).maximized(maximized).build();
     window.add_css_class("oblyn");
 
     // The tab row is the title bar: +, the menu and the window buttons at its end.
