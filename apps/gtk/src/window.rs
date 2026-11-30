@@ -52,42 +52,34 @@ fn session_file() -> PathBuf {
     crate::paths::data_dir().join("session.json")
 }
 
-/// Reopens the windows, with their size, maximized state and tabs, open when Oblyn last closed; false when there were none.
+/// Reopens the window last closed, with its size, maximized state and tabs; false when there was none.
 // shortcut: a tab comes back as one terminal in its first pane's folder, without its splits; save the pane tree when
 // people ask for splits back.
 pub fn restore(app: &gtk::Application) -> bool {
     let saved: Vec<serde_json::Value> = std::fs::read_to_string(session_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-    let mut opened = false;
-    for w in saved {
-        // Older saves are a bare list of tab folders per window.
-        let tabs = w.get("tabs").unwrap_or(&w).as_array().cloned().unwrap_or_default();
-        let int = |key: &str, default: i32| w.get(key).and_then(|v| v.as_i64()).and_then(|v| i32::try_from(v).ok()).filter(|v| *v > 0).unwrap_or(default);
-        let size = (int("width", 960), int("height", 600), w.get("maximized").and_then(|v| v.as_bool()).unwrap_or(false));
-        let mut folders = tabs.iter().filter_map(|t| t.as_str()).map(PathBuf::from).filter(|p| p.is_dir());
-        let Some(first) = folders.next() else { continue };
-        let win = build(app, &first, size);
-        for folder in folders {
-            win.new_tab(&folder);
-        }
-        opened = true;
+    // Older saves list every window that was open; only the last one comes back.
+    let Some(w) = saved.last() else { return false };
+    // Older saves are a bare list of tab folders per window.
+    let tabs = w.get("tabs").unwrap_or(w).as_array().cloned().unwrap_or_default();
+    let int = |key: &str, default: i32| w.get(key).and_then(|v| v.as_i64()).and_then(|v| i32::try_from(v).ok()).filter(|v| *v > 0).unwrap_or(default);
+    let size = (int("width", 960), int("height", 600), w.get("maximized").and_then(|v| v.as_bool()).unwrap_or(false));
+    let mut folders = tabs.iter().filter_map(|t| t.as_str()).map(PathBuf::from).filter(|p| p.is_dir());
+    let Some(first) = folders.next() else { return false };
+    let win = build(app, &first, size);
+    for folder in folders {
+        win.new_tab(&folder);
     }
-    opened
+    true
 }
 
-/// Saves every open window's size, maximized state and tab folders for `restore`.
+/// Saves `w`'s size, maximized state and tab folders for `restore`: the last window closed is the one that reopens.
 // shortcut: saved when a window closes, so a crash or logout keeps the last save; also save on a timer if that bites.
-fn save_session() {
-    let windows: Vec<serde_json::Value> = OPEN.with(|open| {
-        open.borrow()
-            .iter()
-            .filter_map(|w| {
-                let tabs: Vec<String> = (0..w.notebook.n_pages()).filter_map(|n| w.notebook.nth_page(Some(n))).filter_map(|p| first_terminal(&p)).map(|a| a.folder().to_string_lossy().into_owned()).collect();
-                // The default size follows the window's size while it isn't maximized, so it is the size to unmaximize to.
-                let (width, height) = w.window.default_size();
-                (!tabs.is_empty()).then(|| serde_json::json!({ "tabs": tabs, "width": width, "height": height, "maximized": w.window.is_maximized() }))
-            })
-            .collect()
-    });
+fn save_session(w: &Win) {
+    let tabs: Vec<String> = (0..w.notebook.n_pages()).filter_map(|n| w.notebook.nth_page(Some(n))).filter_map(|p| first_terminal(&p)).map(|a| a.folder().to_string_lossy().into_owned()).collect();
+    // The default size follows the window's size while it isn't maximized, so it is the size to unmaximize to.
+    let (width, height) = w.window.default_size();
+    // A window closed by exiting its last shell saves nothing, so the next launch starts fresh.
+    let windows: Vec<serde_json::Value> = if tabs.is_empty() { vec![] } else { vec![serde_json::json!({ "tabs": tabs, "width": width, "height": height, "maximized": w.window.is_maximized() })] };
     let file = session_file();
     let written = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| std::fs::write(&file, serde_json::to_string(&windows).unwrap_or_default()));
     if let Err(e) = written {
@@ -131,8 +123,11 @@ fn build(app: &gtk::Application, cwd: &Path, (width, height, maximized): (i32, i
     let win = Rc::new(Win { window: window.clone(), notebook: notebook.clone(), find, current: RefCell::default() });
     OPEN.with(|open| open.borrow_mut().push(win.clone()));
     window.connect_destroy(|window| OPEN.with(|open| open.borrow_mut().retain(|w| &w.window != window)));
-    window.connect_close_request(|_| {
-        save_session();
+    let weak = Rc::downgrade(&win);
+    window.connect_close_request(move |_| {
+        if let Some(win) = weak.upgrade() {
+            save_session(&win);
+        }
         glib::Propagation::Proceed
     });
     add_actions(&win);
@@ -141,7 +136,7 @@ fn build(app: &gtk::Application, cwd: &Path, (width, height, maximized): (i32, i
     let weak = Rc::downgrade(&win);
     notebook.connect_switch_page(move |nb, page, _| {
         let (Some(win), page) = (weak.upgrade(), page.clone()) else { return };
-        if let Some(title) = nb.tab_label(&page).and_then(|l| l.first_child()).and_downcast::<gtk::Label>() {
+        if let Some(title) = nb.tab_label(&page).and_then(|l| l.first_child()).and_downcast::<crate::fade_label::FadeLabel>().map(|l| l.label().clone()) {
             win.window.set_title(Some(&title.text()));
         }
         glib::idle_add_local_once(move || {
@@ -187,7 +182,7 @@ impl Win {
         let Some(area) = self.spawn(cwd) else { return };
         let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
         page.append(&scrolled(&area));
-        let label = gtk::Label::builder().label(crate::terminal_area::tab_title(cwd, &crate::paths::home_dir())).ellipsize(gtk::pango::EllipsizeMode::Middle).width_chars(8).max_width_chars(24).build();
+        let label = crate::fade_label::FadeLabel::new(&crate::terminal_area::tab_title(cwd, &crate::paths::home_dir()));
         let close = gtk::Button::from_icon_name("window-close-symbolic");
         close.add_css_class("tab-close");
         close.set_tooltip_text(Some("Close Tab"));
@@ -260,7 +255,7 @@ impl Win {
     // splits are used heavily.
     fn set_title(&self, area: &TerminalArea, title: &str) {
         let Some(page) = self.page_of(area) else { return };
-        if let Some(label) = self.notebook.tab_label(&page).and_then(|l| l.first_child()).and_downcast::<gtk::Label>() {
+        if let Some(label) = self.notebook.tab_label(&page).and_then(|l| l.first_child()).and_downcast::<crate::fade_label::FadeLabel>().map(|l| l.label().clone()) {
             label.set_text(title);
         }
         if self.notebook.current_page() == self.notebook.page_num(&page) {

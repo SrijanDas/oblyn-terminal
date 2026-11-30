@@ -2,6 +2,7 @@
 //! `apps/windows` are each a `main` that calls [`run`], plus their platform's packaging.
 
 mod completion;
+mod fade_label;
 mod gpu_frame;
 pub mod paths;
 mod scrollable;
